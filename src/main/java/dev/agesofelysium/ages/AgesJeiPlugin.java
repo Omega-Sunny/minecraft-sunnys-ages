@@ -1,6 +1,5 @@
 package dev.agesofelysium.ages;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -9,7 +8,6 @@ import java.util.Set;
 import mezz.jei.api.helpers.IPlatformFluidHelper;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
-import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.recipe.RecipeType;
@@ -287,7 +285,16 @@ public final class AgesJeiPlugin implements IModPlugin {
     private HiddenRecipe findJeiRecipe(RecipeHolder<?> recipe) {
         ResourceLocation recipeTypeId = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.value().getType());
         return runtime.getRecipeManager().getRecipeType(recipeTypeId)
-            .<HiddenRecipe>map(type -> new HiddenRecipe(type, recipe))
+            .<HiddenRecipe>map(type -> {
+                // Some mods register JEI categories on the raw recipe instead of the RecipeHolder.
+                if (type.getRecipeClass().isInstance(recipe)) {
+                    return new HiddenRecipe(type, recipe);
+                }
+                if (type.getRecipeClass().isInstance(recipe.value())) {
+                    return new HiddenRecipe(type, recipe.value());
+                }
+                return null;
+            })
             .orElse(null);
     }
 

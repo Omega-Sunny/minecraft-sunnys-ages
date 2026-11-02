@@ -44,7 +44,21 @@ public final class RetroGenerationScheduler {
     @SubscribeEvent
     public static void onChunkLoad(ChunkEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level) {
-            enqueue(level, event.getChunk().getPos(), AgeSavedData.get(level.getServer()).getCurrentAgeId());
+            String currentAge = AgeSavedData.get(level.getServer()).getCurrentAgeId();
+            if (event.isNewChunk()) {
+                markGeneratedUnderCurrentAge(level, event.getChunk().getPos(), currentAge);
+            }
+            enqueue(level, event.getChunk().getPos(), currentAge);
+        }
+    }
+
+    /** A chunk generated while a one-shot handler is unlocked already received those features natively. */
+    private static void markGeneratedUnderCurrentAge(ServerLevel level, ChunkPos chunk, String currentAge) {
+        RetroGenerationData data = RetroGenerationData.get(level.getServer());
+        for (RetroStructureHandler handler : RetroGenerationRegistry.handlers(level.registryAccess())) {
+            if (handler.isOneShotPerChunk() && handler.isUnlocked(currentAge)) {
+                data.markOneShotDone(level.dimension().location(), chunk, handler.id());
+            }
         }
     }
 
@@ -62,7 +76,8 @@ public final class RetroGenerationScheduler {
     private static void enqueue(ServerLevel level, ChunkPos chunk, String currentAge) {
         RetroGenerationData data = RetroGenerationData.get(level.getServer());
         for (RetroStructureHandler handler : RetroGenerationRegistry.handlers(level.registryAccess())) {
-            if (handler.isUnlocked(currentAge) && handler.isApplicableToDimension(level.dimension().location())) {
+            if (handler.isUnlocked(currentAge) && handler.isApplicableToDimension(level.dimension().location())
+                && !(handler.isOneShotPerChunk() && data.isOneShotDone(level.dimension().location(), chunk, handler.id()))) {
                 data.enqueue(level.dimension().location(), chunk, handler.id());
             }
         }
@@ -90,6 +105,10 @@ public final class RetroGenerationScheduler {
             data.markCompleted(task);
             return;
         }
+        if (handler.isOneShotPerChunk() && data.isOneShotDone(task.dimension(), task.getChunkPos(), handler.id())) {
+            data.markCompleted(task);
+            return;
+        }
 
         try {
             RetroStructureHandler.Candidate candidate = handler.findCandidate(level, task.getChunkPos());
@@ -110,6 +129,9 @@ public final class RetroGenerationScheduler {
             }
 
             if (candidate.placement().place()) {
+                if (handler.isOneShotPerChunk()) {
+                    data.markOneShotDone(task.dimension(), task.getChunkPos(), handler.id());
+                }
                 data.markCompleted(task);
             } else {
                 data.defer(task);

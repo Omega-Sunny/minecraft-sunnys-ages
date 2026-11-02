@@ -52,6 +52,7 @@ public final class AgeCommands {
                                 AgeCraftingRules.refreshOpenCraftingMenus(server);
                                 AgeRecipeBookSync.syncAll(server);
                                 AgeRecipeNetworking.sendToAll(server);
+                                LootrIntegration.resetAll(server);
                             }
                             context.getSource().sendSuccess(
                                 () -> Component.literal("World age set to: " + age.name()),

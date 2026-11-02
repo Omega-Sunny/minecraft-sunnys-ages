@@ -1,7 +1,10 @@
 package dev.agesofelysium.ages;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -16,6 +19,7 @@ public final class RetroGenerationData extends SavedData {
     private static final String DATA_NAME = "ages_retro_generation";
     private static final String PENDING_KEY = "pending";
     private static final String COMPLETED_KEY = "completed";
+    private static final String ONE_SHOT_KEY = "one_shot";
     private static final Factory<RetroGenerationData> FACTORY = new Factory<>(
         RetroGenerationData::new,
         RetroGenerationData::load,
@@ -24,6 +28,8 @@ public final class RetroGenerationData extends SavedData {
 
     private final LinkedHashMap<String, Task> pending = new LinkedHashMap<>();
     private final Set<String> completed = new HashSet<>();
+    // Survives age changes and reloads: chunks keyed by dimension and handler that must never be reprocessed.
+    private final Map<String, LongOpenHashSet> oneShotDone = new HashMap<>();
 
     /** Gets the shared retro-generation queue stored with the overworld save data. */
     public static RetroGenerationData get(MinecraftServer server) {
@@ -46,6 +52,10 @@ public final class RetroGenerationData extends SavedData {
         ListTag completedTags = tag.getList(COMPLETED_KEY, Tag.TAG_STRING);
         for (int index = 0; index < completedTags.size(); index++) {
             data.completed.add(completedTags.getString(index));
+        }
+        CompoundTag oneShotTag = tag.getCompound(ONE_SHOT_KEY);
+        for (String key : oneShotTag.getAllKeys()) {
+            data.oneShotDone.put(key, new LongOpenHashSet(oneShotTag.getLongArray(key)));
         }
         return data;
     }
@@ -102,6 +112,24 @@ public final class RetroGenerationData extends SavedData {
         }
     }
 
+    /** Returns whether a handler's task for this chunk finished since the last age change or reload. */
+    public boolean isCompleted(ResourceLocation dimension, ChunkPos chunk, ResourceLocation handlerId) {
+        return completed.contains(new Task(dimension, chunk.toLong(), handlerId).key());
+    }
+
+    /** Returns whether a one-shot handler already covered this chunk, natively or by retro-generation. */
+    public boolean isOneShotDone(ResourceLocation dimension, ChunkPos chunk, ResourceLocation handlerId) {
+        LongOpenHashSet chunks = oneShotDone.get(dimension + "|" + handlerId);
+        return chunks != null && chunks.contains(chunk.toLong());
+    }
+
+    /** Permanently records that a one-shot handler must not process this chunk again. */
+    public void markOneShotDone(ResourceLocation dimension, ChunkPos chunk, ResourceLocation handlerId) {
+        if (oneShotDone.computeIfAbsent(dimension + "|" + handlerId, key -> new LongOpenHashSet()).add(chunk.toLong())) {
+            setDirty();
+        }
+    }
+
     /** Serializes both pending tasks and completed keys into SavedData. */
     @Override
     public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
@@ -116,6 +144,9 @@ public final class RetroGenerationData extends SavedData {
             completedTags.add(net.minecraft.nbt.StringTag.valueOf(key));
         }
         tag.put(COMPLETED_KEY, completedTags);
+        CompoundTag oneShotTag = new CompoundTag();
+        oneShotDone.forEach((key, chunks) -> oneShotTag.putLongArray(key, chunks.toLongArray()));
+        tag.put(ONE_SHOT_KEY, oneShotTag);
         return tag;
     }
 

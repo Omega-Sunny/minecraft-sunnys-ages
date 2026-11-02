@@ -17,5 +17,59 @@
   ],
   "unlock_recipe_ids": [
     "create:mixing/brass_ingot"
+  ],
+  "unlock_structure_ids": [
+    "alexscaves:abyssal_ruins",
+    "alexscaves:ocean_trench",
+    "alexscaves:dino_bowl",
+    "alexscaves:volcano"
+  ],
+  "unlock_placed_feature_ids": [
+    "alexscaves:abyssal_boulder",
+    "alexscaves:black_vent",
+    "alexscaves:whalefall",
+    "alexscaves:deep_one_ruins",
+    "alexscaves:tube_worm",
+    "alexscaves:mussel",
+    "alexscaves:ping_pong_sponge",
+    "alexscaves:dusk_anemone",
+    "alexscaves:twilight_anemone",
+    "alexscaves:midnight_anemone",
+    "alexscaves:fill_in_bubbles_with_water",
+    "alexscaves:subterranodon_roost",
+    "alexscaves:caveman_house",
+    "alexscaves:ambersol",
+    "alexscaves:primordial_forest_rock",
+    "alexscaves:volcano_boulder",
+    "alexscaves:packed_mud_replace_dirt",
+    "alexscaves:moss_replace_grass",
+    "alexscaves:cycad",
+    "alexscaves:primordial_caves_grass",
+    "alexscaves:flytrap",
+    "alexscaves:amber_monolith",
+    "alexscaves:pewen_tree",
+    "alexscaves:ancient_tree",
+    "alexscaves:giant_ancient_tree",
+    "alexscaves:archaic_vine"
+  ],
+  "retro_generate_biome_features": [
+    {
+      "biome_tag": "alexscaves:alexs_caves_biomes",
+      "biome": "alexscaves:abyssal_chasm",
+      "placement": "center_scan",
+      "radius_chunks": 1,
+      "dimensions": ["minecraft:overworld"],
+      "after_structure_ids": ["alexscaves:abyssal_ruins", "alexscaves:ocean_trench"],
+      "structure_reach_chunks": 12
+    },
+    {
+      "biome_tag": "alexscaves:alexs_caves_biomes",
+      "biome": "alexscaves:primordial_caves",
+      "placement": "center_scan",
+      "radius_chunks": 1,
+      "dimensions": ["minecraft:overworld"],
+      "after_structure_ids": ["alexscaves:dino_bowl", "alexscaves:volcano"],
+      "structure_reach_chunks": 12
+    }
   ]
 }

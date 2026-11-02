@@ -13,6 +13,8 @@ public final class AgesMod {
 
     /** NeoForge entry point; feature setup is currently registered through event subscribers. */
     public AgesMod(IEventBus modEventBus) {
+        AgeLootCondition.CONDITION_TYPES.register(modEventBus);
+        AgeItemUnlockLootModifier.GLOBAL_LOOT_MODIFIERS.register(modEventBus);
         if (ModList.get().isLoaded("openpartiesandclaims")) {
             try {
                 Class<?> integrationClass = Class.forName("dev.agesofelysium.ages.OpenPacClaimProtection");

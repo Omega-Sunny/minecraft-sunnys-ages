@@ -25,8 +25,8 @@ The custom mod is server-authoritative for age state and progression enforcement
 | Mob spawning | `AgeMobSpawnEvents` | Reject configured mod mobs at natural and chunk-generation spawn checks outside their allowed ages. |
 | Recipe enforcement | `AgeRecipeBookSync`, `AgeCraftingRules`, `mixin/*` | Filter recipe lookup, the vanilla crafting result, recipe-book knowledge, and Create sequenced assembly. |
 | Client synchronization and JEI | `AgeRecipeNetworking`, `AgeRecipeSyncPayload`, `ClientAgeRecipeState`, `AgePlayerSyncEvents`, `AgesJeiPlugin` | Send derived lock state to clients and update JEI when the age changes. |
-| Retro-generation | `RetroGenerationScheduler`, `RetroGenerationData`, `RetroGenerationRegistry`, `StructureSetRetroGenerationHandler`, `RetroStructureHandler`, `ClaimProtection` | Discover configured structures in registered structure sets, queue old chunks, retro-place standard structures safely, and provide a custom-handler extension API. |
-| Runtime data | `src/main/resources/data/agesofelysium/ages/*.json` | Built-in age order and rule examples. Datapacks can override or extend these resources. |
+| Retro-generation | `RetroGenerationScheduler`, `RetroGenerationData`, `RetroGenerationRegistry`, `StructureSetRetroGenerationHandler`, `BiomeFeatureRetroGenerationHandler`, `RetroStructureHandler`, `ClaimProtection` | Discover configured structures in registered structure sets, queue old chunks, retro-place standard structures safely, and provide a custom-handler extension API. |
+| Runtime data | `src/main/resources/data/agesofelysium/ages/*.json`, `data/agesofelysium/loot_modifiers/age_item_unlock.json`, `data/neoforge/loot_modifiers/global_loot_modifiers.json` | Built-in age order, age item filtering modifier, and its global registration. Datapacks can override or extend these resources. |
 | Mixins | `src/main/resources/agesofelysium.mixins.json` | Register targeted hooks for recipe enforcement and configured structure worldgen gating. |
 | Planning only | `pack/ages.json` | Human-readable mod assignment notes; not loaded at runtime. |
 
@@ -63,6 +63,7 @@ Supported fields:
 | `unlock_structure_ids` | Full structure IDs unlocked for normal generation and retro-generation at this age. |
 | `unlock_placed_feature_ids` | Full placed-feature IDs blocked from generating in new chunks until this age. |
 | `retro_generate_placed_features` | Opt-in retro rules with `id`, `radius_chunks` (0-8), and `dimensions`; an empty dimension list means any dimension. Each feature must be unlocked in this same age. |
+| `retro_generate_biome_features` | Opt-in rules that replay the features a biome group's age unlocks via `unlock_placed_feature_ids`. Fields: `biome_tag` (required), `radius_chunks` (0-8), `dimensions`, and optional `biome` (restrict to one biome), `placement` (`chunk_origin` default, or `center_scan`), `after_structure_ids` (structures that must be retro-placed first; each must be unlocked in this same age) and `structure_reach_chunks` (0-32, default 12; how far a listed structure's footprint can extend from its start chunk). Several ages may each declare a rule for the same tag/biome; the same tag/biome may appear only once per age. |
 | `unlock_dimension_ids` | Dimension registry IDs that players cannot enter before this age. |
 
 ### Rule Precedence
@@ -162,7 +163,17 @@ JEI's `IIngredientVisibility` supports hiding/unhiding item and fluid ingredient
 
 `unlock_placed_feature_ids` gates individual registered `PlacedFeature`s through `PlacedFeatureMixin.placeWithBiomeCheck`. This covers worldgen features that are not structures, such as Ice and Fire's dragon skeleton placements. The rule suppresses new chunk generation before unlock.
 
-`retro_generate_placed_features` is a separate opt-in. `PlacedFeatureRetroGenerationHandler` replays the selected feature from a deterministic world-seed/feature/chunk seed, only in the configured dimensions, and only when every chunk in its declared radius is already loaded. The scheduler applies the optional OPAC claim check to that full radius before placement. Empty `dimensions` means the feature's own placement rules choose applicable dimensions. The current pack opts Waystone variants in at radius zero and Create's layered ore features at radius two. Large/custom YUNG features are age-gated but remain new-chunk-only until dedicated footprint handlers are implemented.
+`retro_generate_placed_features` is a separate opt-in. `PlacedFeatureRetroGenerationHandler` replays the selected feature from a deterministic world-seed/feature/chunk seed, only in the configured dimensions, and only when every chunk in its declared radius is already loaded. The scheduler applies the optional OPAC claim check to that full radius before placement. Empty `dimensions` means the feature's own placement rules choose applicable dimensions. The current pack opts Waystone variants and Ice and Fire dragon skeleton features in at radius zero, and Create's layered ore features at radius two. Large/custom YUNG features are age-gated but remain new-chunk-only until dedicated footprint handlers are implemented.
+
+`retro_generate_biome_features` uses `BiomeFeatureRetroGenerationHandler` for features that must run as an ordered group, such as Terralith's Skylands islands (islands, undersides, surfaces, then vegetation). It merges the tagged biomes' decoration lists per step, keeps only features unlocked in the rule's age, and replays them once per chunk when the chunk's surroundings contain a tagged biome. Handlers marked `isOneShotPerChunk` are recorded permanently in `RetroGenerationData`, and chunks newly generated while unlocked are recorded as done, so these non-idempotent features are never doubled.
+
+The handler ID is `agesofelysium:biome_features/<age>/<tag namespace>/<tag path>`, so every age has its own one-shot record for a tag. A chunk finished by Bronze therefore still gets the features a later age's rule for the same tag unlocks, and a chunk generated in Bronze is marked only for handlers already unlocked then. Features are matched to a rule by their exact unlock age, so rules in different ages never replay the same feature. To add features to an existing biome group in a later age, list them in that age's `unlock_placed_feature_ids` and add a `retro_generate_biome_features` rule for the same tag. Changing an existing rule's age changes its handler ID, so already-queued tasks under the old ID are not resumed.
+
+`placement` selects the source mod's anchor. `chunk_origin` is vanilla decoration: each chunk replays the merged per-step feature lists from its minimum corner. `center_scan` reproduces Alex's Caves, which decorates after all structures at the end of `applyBiomeDecoration`: it scans the chunk-centre column from Y -64 to 64 in steps of 16 for the first biome in `biome_tag`, requires that biome to equal `biome`, then places that biome's gated features exactly as listed (repeats across steps included) at the chunk centre with the seed `worldSeed ^ featureId.hashCode() ^ chunkPos`. Use a radius of 1 for it, matching the three-by-three area a worldgen region can write.
+
+`after_structure_ids` orders features after the terrain they decorate. Alex's Caves cavern structures run before its features during normal generation, but separately queued retro tasks have no inherent order, so a feature could run on solid rock and be marked done. Before placing, the handler enumerates every possible start chunk of the listed structures' sets within `radius_chunks + structure_reach_chunks` using the set's own placement rule. For each start that is not already finished it computes the exact footprint with `Structure.generate` (cached, since it is seed-deterministic) and defers while any footprint overlaps the task's area. A start counts as finished once its structure-set task is completed, or its chunk already holds a valid start. A loaded unfinished start chunk is queued automatically so the wait cannot stall. Claimed or unloaded footprints therefore delay feature placement rather than letting it run on missing terrain. `structure_reach_chunks` must cover the largest listed structure; Alex's Caves cave bowls reach 150 blocks, so the default of 12 chunks is sufficient.
+
+The Alex's Caves ages: Forlorn Hollows (Stone) is the default age so nothing is gated. Abyssal Chasm and Primordial Caves unlock in Steam, Magnetic Caves in Modern, Toxic Caves and Candy Cavity in Atomic. Each age lists the cave's structures in `unlock_structure_ids`, its `alexscaves:` features in `unlock_placed_feature_ids`, and one `center_scan` rule per cave biome that names the cave's structures in `after_structure_ids`. `alexscaves:underweed` is shared by Forlorn Hollows and Toxic Caves and a feature can have only one age, so it stays ungated.
 
 `unlock_dimension_ids` is enforced by `DimensionAccessEvents` on entity travel. Players already inside a dimension that becomes locked are returned to the Overworld after login, age change, or datapack reload. The built-in `aether:the_aether` dimension and Aether item namespace unlock in Steam Age.
 
@@ -174,6 +185,44 @@ Before generic placement, every chunk in the generated bounding-box footprint mu
 
 `RetroStructureHandler` is the extension interface for other mods. Its `id()` must match an ID in `unlock_structure_ids`; its default `isUnlocked` consults the catalog rule. `findCandidate` returns a full inclusive footprint plus a placement callback. Register it through `RetroGenerationRegistry`. A handler must reproduce the source mod's placement rules, avoid existing structures, declare the complete footprint, and ensure its placement callback is safe to retry if it returns false or throws.
 
+## Age-Dependent Loot and Lootr
+
+The loot condition `agesofelysium:age` passes depending on the world's current age. It works in any loot table, predicate, or NeoForge global loot modifier. All fields that are present must match, and at least one is required:
+
+| Field | Meaning |
+| --- | --- |
+| `min_age` | Passes from this age onward. |
+| `max_age` | Passes up to and including this age. |
+| `ages` | Passes only in the listed ages. |
+
+Example pool entry condition, active from Steam onward:
+
+```json
+{ "condition": "agesofelysium:age", "min_age": "steam" }
+```
+
+Unknown age IDs never match and are logged once. The condition reads the live age when loot is rolled, so no table update is needed on age change.
+
+### Removing Age-Locked Items From Loot
+
+The `agesofelysium:age_item_unlock` global loot modifier filters generated item stacks against `AgeCatalog.isItemUnlocked`. It runs across loot-table results without overriding each table. Items in a locked mod namespace are removed automatically until that namespace unlocks, unless an explicit `unlock_item_ids` rule assigns the item an earlier unlock age. Items from otherwise-unlocked namespaces can also be delayed by assigning them in `unlock_item_ids` at the age when they should first be available.
+
+For example, to keep vanilla diamonds out of loot before Medieval, add this field to `data/agesofelysium/ages/medieval.json`:
+
+```json
+"unlock_item_ids": ["minecraft:diamond"]
+```
+
+This item rule is shared with player item-access enforcement and JEI visibility; it is not loot-only. An explicit item rule takes precedence over its namespace lock and becomes unlocked from the assigned age onward.
+
+Recipe locks do not automatically remove recipe outputs from loot. Recipe availability and item availability are separate: an item can have other recipes or acquisition sources. If an item should not appear in loot until an age, assign the item itself through `unlock_item_ids`; the modifier then filters that item from every table result while it is locked.
+
+The modifier runs after a loot table generates its drops. It therefore also affects Lootr's first per-player roll and other loot-table results, but does not remove items already stored in existing inventories. Age changes clear Lootr inventories automatically; after changing item rules and reloading datapacks, use Lootr's clear command if existing per-player inventories also need to be rerolled. Global loot modifiers execute in configured order, so a later modifier that adds a locked item can reintroduce it; adjust the `neoforge:loot_modifiers/global_loot_modifiers.json` entry order if another modifier does so.
+
+`LootrIntegration` runs at every real age transition. It closes open Lootr menus and clears the stored inventories of every player with a `playerdata` file plus all online players, so containers regenerate with the new age's loot. Lootr is an optional dependency; without it nothing happens. Resetting manually with `/lootr clear` or `/lootr cclear` is independent of ages and uses the current age's conditions.
+
+The mod registers this modifier in `data/neoforge/loot_modifiers/global_loot_modifiers.json` with `replace: false`, so other modifier entries are preserved. Modpack datapacks can append additional entries normally; if replacing the list, retain `agesofelysium:age_item_unlock` or age-locked items will no longer be filtered.
+
 ## Why These APIs
 
 | API or interface | Why this project uses it |
@@ -182,6 +231,7 @@ Before generic placement, every chunk in the generated bounding-box footprint mu
 | NeoForge `@EventBusSubscriber` / `@SubscribeEvent` | Registers command, datapack-reload, player-login, block interaction, chunk-load, server-tick, and spawn callbacks with the appropriate event bus. |
 | `SavedData` / `SavedData.Factory` | Persists world-wide age and retro-generation state using Minecraft's save lifecycle rather than an external file. |
 | `SimpleJsonResourceReloadListener` | Loads datapack resources using Minecraft resource priorities and `/reload`. |
+| NeoForge `LootModifier` / `IGlobalLootModifier` | Filters rolled loot globally using the same item-unlock rules as player access and JEI. |
 | Brigadier `Commands` | Integrates `/age` with vanilla permission checks, parsing, feedback, and tab suggestions. |
 | `CustomPacketPayload` / `StreamCodec` | Uses NeoForge's typed play-protocol payload system to send compact server-derived lock snapshots. |
 | `MobSpawnEvent.SpawnPlacementCheck` | Rejects natural spawn attempts before entity insertion, without inspecting or deleting entities loaded from saved chunks. |

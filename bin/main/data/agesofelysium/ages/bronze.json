@@ -14,6 +14,41 @@
     "iceandfire:spawn_dragon_skeleton_fire",
     "iceandfire:spawn_dragon_skeleton_ice",
     "iceandfire:spawn_dragon_skeleton_lightning",
+    "terralith:skylands/dirt_tops",
+    "terralith:skylands/extend_down",
+    "terralith:skylands/extend_down_high",
+    "terralith:skylands/floating_islands",
+    "terralith:skylands/grassy_tops",
+    "terralith:skylands/lichen",
+    "terralith:skylands/patch_grass",
+    "terralith:skylands/patch_pumpkin",
+    "terralith:skylands/spring/extend_down",
+    "terralith:skylands/spring/extend_down_high",
+    "terralith:skylands/spring/floating_islands",
+    "terralith:skylands/spring/flowers",
+    "terralith:skylands/spring/lake",
+    "terralith:skylands/spring/lichen",
+    "terralith:skylands/spring/trees",
+    "terralith:skylands/spring_water",
+    "terralith:skylands/summer/cactus",
+    "terralith:skylands/summer/extend_down",
+    "terralith:skylands/summer/extend_down_high",
+    "terralith:skylands/summer/floating_islands",
+    "terralith:skylands/summer/glowberries",
+    "terralith:skylands/summer/grassy_tops",
+    "terralith:skylands/summer/mud_lines",
+    "terralith:skylands/summer/tall_flowers",
+    "terralith:skylands/summer/trees",
+    "terralith:skylands/trees",
+    "terralith:skylands/waterfall",
+    "terralith:skylands/wheat",
+    "terralith:skylands/winter/dirt_tops",
+    "terralith:skylands/winter/extend_down",
+    "terralith:skylands/winter/extend_down_high",
+    "terralith:skylands/winter/floating_islands",
+    "terralith:skylands/winter/grassy_tops",
+    "terralith:skylands/winter/lichen",
+    "terralith:skylands/winter/trees",
     "yungsbridges:bridge_list",
     "yungsextras:desert/misc/desert_chillzone",
     "yungsextras:desert/misc/desert_giant_torch",
@@ -87,6 +122,28 @@
     {
       "id": "create:striated_ores_overworld",
       "radius_chunks": 2,
+      "dimensions": ["minecraft:overworld"]
+    },
+    {
+      "id": "iceandfire:spawn_dragon_skeleton_fire",
+      "radius_chunks": 0,
+      "dimensions": ["minecraft:overworld"]
+    },
+    {
+      "id": "iceandfire:spawn_dragon_skeleton_ice",
+      "radius_chunks": 0,
+      "dimensions": ["minecraft:overworld"]
+    },
+    {
+      "id": "iceandfire:spawn_dragon_skeleton_lightning",
+      "radius_chunks": 0,
+      "dimensions": ["minecraft:overworld"]
+    }
+  ],
+  "retro_generate_biome_features": [
+    {
+      "biome_tag": "terralith:skylands",
+      "radius_chunks": 3,
       "dimensions": ["minecraft:overworld"]
     }
   ],

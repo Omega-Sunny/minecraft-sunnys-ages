@@ -20,11 +20,24 @@ repositories {
         name = "BlameJaredMaven"
         url = "https://maven.blamejared.com"
     }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
 }
 
 dependencies {
     implementation "xaero.pac:open-parties-and-claims-neoforge-1.21.1:0.32.7"
     compileOnly "mezz.jei:jei-1.21.1-neoforge:19.57.0.451"
+    compileOnly "noobanidus.mods.lootr:lootr-neoforge:1.21.1-1.11.38.127"
+    compileOnly "maven.modrinth:jade:15.10.6+neoforge"
 }
 
 neoForge {

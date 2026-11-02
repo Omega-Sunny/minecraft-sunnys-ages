@@ -5,5 +5,30 @@
     "locked_mod_ids": [
         "createaddition",
         "createdieselgenerators"
-    ]   
+    ],
+  "unlock_structure_ids": [
+    "alexscaves:ferrocave"
+  ],
+  "unlock_placed_feature_ids": [
+    "alexscaves:magnetic_ruins",
+    "alexscaves:floating_galena_orb",
+    "alexscaves:galena_hexagon_floor",
+    "alexscaves:galena_hexagon_ceiling",
+    "alexscaves:galena_iron_ore",
+    "alexscaves:metal_swarf",
+    "alexscaves:scarlet_magnetic_node",
+    "alexscaves:azure_magnetic_node",
+    "alexscaves:tesla_bulb"
+  ],
+  "retro_generate_biome_features": [
+    {
+      "biome_tag": "alexscaves:alexs_caves_biomes",
+      "biome": "alexscaves:magnetic_caves",
+      "placement": "center_scan",
+      "radius_chunks": 1,
+      "dimensions": ["minecraft:overworld"],
+      "after_structure_ids": ["alexscaves:ferrocave"],
+      "structure_reach_chunks": 12
+    }
+  ]
 }

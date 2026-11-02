@@ -30,6 +30,13 @@ ordering="AFTER"
 side="SERVER"
 
 [[dependencies.${mod_id}]]
+modId="lootr"
+type="optional"
+versionRange="[1.11,)"
+ordering="AFTER"
+side="SERVER"
+
+[[dependencies.${mod_id}]]
 modId="jei"
 type="optional"
 versionRange="[19,)"

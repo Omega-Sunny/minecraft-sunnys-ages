@@ -19,6 +19,7 @@ import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
+import org.jetbrains.annotations.Nullable;
 import com.mojang.logging.LogUtils;
 
 public final class AgeCatalog {
@@ -129,9 +130,19 @@ public final class AgeCatalog {
         return current.placedFeatureUnlockAge().containsKey(featureId);
     }
 
+    /** Returns the age that unlocks a placed feature, or null when it has no age rule. */
+    public static String getPlacedFeatureUnlockAgeId(ResourceLocation featureId) {
+        return current.placedFeatureUnlockAge().get(featureId);
+    }
+
     /** Returns the opt-in retro-generation rules keyed by placed-feature ID. */
     public static Map<ResourceLocation, PlacedFeatureRetroRule> getPlacedFeatureRetroRules() {
         return current.placedFeatureRetroRules();
+    }
+
+    /** Returns retro rules that replay a biome tag's age-gated decorations, keyed by {@link BiomeFeatureRetroRule#key()}. */
+    public static Map<String, BiomeFeatureRetroRule> getBiomeFeatureRetroRules() {
+        return current.biomeFeatureRetroRules();
     }
 
     /** Checks an item's explicit exception age first, then falls back to its mod's namespace lock. */
@@ -199,6 +210,7 @@ public final class AgeCatalog {
         Map<ResourceLocation, String> placedFeatureUnlockAge = new HashMap<>();
         Map<ResourceLocation, String> dimensionUnlockAge = new HashMap<>();
         Map<ResourceLocation, PlacedFeatureRetroRule> placedFeatureRetroRules = new HashMap<>();
+        Map<String, BiomeFeatureRetroRule> biomeFeatureRetroRules = new HashMap<>();
 
         for (Map.Entry<ResourceLocation, JsonElement> entry : resources.entrySet()) {
             JsonObject json = GsonHelper.convertToJsonObject(entry.getValue(), entry.getKey().toString());
@@ -351,6 +363,65 @@ public final class AgeCatalog {
                     throw new IllegalArgumentException("Placed feature has more than one retro-generation rule: " + featureId);
                 }
             }
+            JsonArray biomeRetroEntries = json.has("retro_generate_biome_features")
+                ? GsonHelper.getAsJsonArray(json, "retro_generate_biome_features")
+                : new JsonArray();
+            for (JsonElement biomeRetroElement : biomeRetroEntries) {
+                JsonObject biomeRetro = GsonHelper.convertToJsonObject(biomeRetroElement, "biome retro-generation rule in age " + id);
+                String tagIdString = GsonHelper.getAsString(biomeRetro, "biome_tag");
+                ResourceLocation tagId = ResourceLocation.tryParse(tagIdString);
+                if (tagId == null) {
+                    throw new IllegalArgumentException("Invalid retro-generation biome tag ID '" + tagIdString + "' in age " + id);
+                }
+                int radiusChunks = GsonHelper.getAsInt(biomeRetro, "radius_chunks");
+                if (radiusChunks < 0 || radiusChunks > 8) {
+                    throw new IllegalArgumentException("Biome retro-generation radius must be between 0 and 8 for #" + tagId);
+                }
+                Set<ResourceLocation> dimensionSet = new HashSet<>();
+                for (JsonElement dimensionElement : GsonHelper.getAsJsonArray(biomeRetro, "dimensions")) {
+                    ResourceLocation dimensionId = ResourceLocation.tryParse(dimensionElement.getAsString());
+                    if (dimensionId == null) {
+                        throw new IllegalArgumentException("Invalid retro-generation dimension ID '" + dimensionElement.getAsString() + "' for #" + tagId);
+                    }
+                    dimensionSet.add(dimensionId);
+                }
+                BiomeRetroPlacement placement = BiomeRetroPlacement.CHUNK_ORIGIN;
+                if (biomeRetro.has("placement")) {
+                    String placementName = GsonHelper.getAsString(biomeRetro, "placement");
+                    placement = switch (placementName) {
+                        case "chunk_origin" -> BiomeRetroPlacement.CHUNK_ORIGIN;
+                        case "center_scan" -> BiomeRetroPlacement.CENTER_SCAN;
+                        default -> throw new IllegalArgumentException("Unknown biome retro-generation placement '" + placementName + "' for #" + tagId);
+                    };
+                }
+                ResourceLocation biomeId = null;
+                if (biomeRetro.has("biome")) {
+                    biomeId = ResourceLocation.tryParse(GsonHelper.getAsString(biomeRetro, "biome"));
+                    if (biomeId == null) {
+                        throw new IllegalArgumentException("Invalid retro-generation biome ID for #" + tagId + " in age " + id);
+                    }
+                }
+                Set<ResourceLocation> afterStructureIds = new HashSet<>();
+                if (biomeRetro.has("after_structure_ids")) {
+                    for (JsonElement structureElement : GsonHelper.getAsJsonArray(biomeRetro, "after_structure_ids")) {
+                        ResourceLocation structureId = ResourceLocation.tryParse(structureElement.getAsString());
+                        if (structureId == null) {
+                            throw new IllegalArgumentException("Invalid after_structure_ids entry '" + structureElement.getAsString() + "' for #" + tagId);
+                        }
+                        afterStructureIds.add(structureId);
+                    }
+                }
+                int structureReachChunks = GsonHelper.getAsInt(biomeRetro, "structure_reach_chunks", 12);
+                if (structureReachChunks < 0 || structureReachChunks > 32) {
+                    throw new IllegalArgumentException("structure_reach_chunks must be between 0 and 32 for #" + tagId);
+                }
+                BiomeFeatureRetroRule biomeRule = new BiomeFeatureRetroRule(
+                    id, tagId, biomeId, placement, radiusChunks, Set.copyOf(dimensionSet), Set.copyOf(afterStructureIds), structureReachChunks
+                );
+                if (biomeFeatureRetroRules.putIfAbsent(biomeRule.key(), biomeRule) != null) {
+                    throw new IllegalArgumentException("Age " + id + " has more than one retro-generation rule for #" + tagId + (biomeId == null ? "" : " and biome " + biomeId));
+                }
+            }
             ages.add(new Age(id, name, order, List.copyOf(lockedModIds), List.copyOf(unlockRecipeIds)));
         }
 
@@ -387,6 +458,16 @@ public final class AgeCatalog {
             }
         }
 
+        for (BiomeFeatureRetroRule rule : biomeFeatureRetroRules.values()) {
+            for (ResourceLocation structureId : rule.afterStructureIds()) {
+                if (!rule.unlockAgeId().equals(structureUnlockAge.get(structureId))) {
+                    throw new IllegalArgumentException(
+                        "Structure " + structureId + " in after_structure_ids must be unlocked in the same age as its biome retro-generation rule"
+                    );
+                }
+            }
+        }
+
         if (ages.isEmpty()) {
             throw new IllegalArgumentException("The age catalog must contain at least one age");
         }
@@ -413,7 +494,8 @@ public final class AgeCatalog {
             Map.copyOf(structureUnlockAge),
             Map.copyOf(placedFeatureUnlockAge),
             Map.copyOf(dimensionUnlockAge),
-            Map.copyOf(placedFeatureRetroRules)
+            Map.copyOf(placedFeatureRetroRules),
+            Map.copyOf(biomeFeatureRetroRules)
         );
     }
 
@@ -443,6 +525,32 @@ public final class AgeCatalog {
     public record PlacedFeatureRetroRule(String unlockAgeId, int radiusChunks, Set<ResourceLocation> dimensions) {
     }
 
+    /** Retro rule for one age and biome tag; each age may add its own rule for the same tag. */
+    public record BiomeFeatureRetroRule(
+        String unlockAgeId,
+        ResourceLocation biomeTagId,
+        @Nullable ResourceLocation biomeId,
+        BiomeRetroPlacement placement,
+        int radiusChunks,
+        Set<ResourceLocation> dimensions,
+        Set<ResourceLocation> afterStructureIds,
+        int structureReachChunks
+    ) {
+        /** Stable key that also forms the persisted handler ID, so each age and biome keeps separate one-shot state. */
+        public String key() {
+            String key = unlockAgeId + "/" + biomeTagId.getNamespace() + "/" + biomeTagId.getPath();
+            return biomeId == null ? key : key + "/biome/" + biomeId.getNamespace() + "/" + biomeId.getPath();
+        }
+    }
+
+    /** How a biome retro rule reproduces the source mod's decoration anchor. */
+    public enum BiomeRetroPlacement {
+        /** Vanilla decoration: every chunk replays the tagged biomes' features from its minimum corner. */
+        CHUNK_ORIGIN,
+        /** Alex's Caves style: the first tagged biome found scanning the chunk-centre column picks the features. */
+        CENTER_SCAN
+    }
+
     /** Immutable indexes used to answer age, display-name, and mod-unlock lookups. */
     record Snapshot(
         List<Age> ages,
@@ -457,12 +565,13 @@ public final class AgeCatalog {
         Map<ResourceLocation, String> structureUnlockAge,
         Map<ResourceLocation, String> placedFeatureUnlockAge,
         Map<ResourceLocation, String> dimensionUnlockAge,
-        Map<ResourceLocation, PlacedFeatureRetroRule> placedFeatureRetroRules
+        Map<ResourceLocation, PlacedFeatureRetroRule> placedFeatureRetroRules,
+        Map<String, BiomeFeatureRetroRule> biomeFeatureRetroRules
     ) {
         /** Creates the empty pre-reload state used before datapack resources are available. */
         private static Snapshot empty() {
             return new Snapshot(
-                List.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()
+                List.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()
             );
         }
     }

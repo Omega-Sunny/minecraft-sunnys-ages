@@ -32,7 +32,11 @@ public final class RetroGenerationRegistry {
             return registered;
         }
         RetroStructureHandler structureHandler = StructureSetRetroGenerationHandler.fromRegistry(registries, id);
-        return structureHandler != null ? structureHandler : PlacedFeatureRetroGenerationHandler.fromTaskId(registries, id);
+        if (structureHandler != null) {
+            return structureHandler;
+        }
+        RetroStructureHandler biomeHandler = BiomeFeatureRetroGenerationHandler.fromTaskId(id);
+        return biomeHandler != null ? biomeHandler : PlacedFeatureRetroGenerationHandler.fromTaskId(registries, id);
     }
 
     /** Returns custom handlers plus generic handlers derived from current age rules and registries. */
@@ -40,6 +44,11 @@ public final class RetroGenerationRegistry {
         List<RetroStructureHandler> handlers = new ArrayList<>(HANDLERS.values());
         Set<ResourceLocation> registeredIds = new HashSet<>(HANDLERS.keySet());
         for (StructureSetRetroGenerationHandler handler : StructureSetRetroGenerationHandler.discover(registries)) {
+            if (registeredIds.add(handler.id())) {
+                handlers.add(handler);
+            }
+        }
+        for (BiomeFeatureRetroGenerationHandler handler : BiomeFeatureRetroGenerationHandler.discover()) {
             if (registeredIds.add(handler.id())) {
                 handlers.add(handler);
             }

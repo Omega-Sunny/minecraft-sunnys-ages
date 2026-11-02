@@ -4,5 +4,57 @@
   "order": 5,
   "locked_mod_ids": [
     "ae2"
+  ],
+  "unlock_structure_ids": [
+    "alexscaves:acid_pitalexscaves:cake_cave alexscaves:donut_arch alexscaves:gingerbread_town alexscaves:licowitch_tower alexscaves:soda_bottle"
+  ],
+  "unlock_placed_feature_ids": [
+    "alexscaves:acid_lake",
+    "alexscaves:toxic_ruins",
+    "alexscaves:metal_swarf_replace_mud",
+    "alexscaves:unrefined_waste_replace_mud",
+    "alexscaves:radrock_uranium_ore",
+    "alexscaves:spring_acid",
+    "alexscaves:acid_vent",
+    "alexscaves:sulfur_stack",
+    "alexscaves:nuclear_siren",
+    "alexscaves:candy_ruins",
+    "alexscaves:gobstopper_geode",
+    "alexscaves:chocolate_ice_cream_scoop",
+    "alexscaves:vanilla_ice_cream_scoop",
+    "alexscaves:sweetberry_ice_cream_scoop",
+    "alexscaves:ceiling_ice_cream_cone",
+    "alexscaves:cookie_shelf",
+    "alexscaves:lollipop",
+    "alexscaves:licoroot_tree_with_sprouts",
+    "alexscaves:floating_gummy_ring",
+    "alexscaves:peppermint_patch",
+    "alexscaves:sprinkles_pile",
+    "alexscaves:sweet_puff",
+    "alexscaves:sundrop_patch",
+    "alexscaves:candy_cane",
+    "alexscaves:encrusted_peppermint",
+    "alexscaves:spilled_ice_cream_cone",
+    "alexscaves:ceiling_frostmint"
+  ],
+  "retro_generate_biome_features": [
+    {
+      "biome_tag": "alexscaves:alexs_caves_biomes",
+      "biome": "alexscaves:toxic_caves",
+      "placement": "center_scan",
+      "radius_chunks": 1,
+      "dimensions": ["minecraft:overworld"],
+      "after_structure_ids": ["alexscaves:acid_pit"],
+      "structure_reach_chunks": 12
+    },
+    {
+      "biome_tag": "alexscaves:alexs_caves_biomes",
+      "biome": "alexscaves:candy_cavity",
+      "placement": "center_scan",
+      "radius_chunks": 1,
+      "dimensions": ["minecraft:overworld"],
+      "after_structure_ids": ["alexscaves:cake_cave", "alexscaves:donut_arch", "alexscaves:gingerbread_town", "alexscaves:licowitch_tower", "alexscaves:soda_bottle"],
+      "structure_reach_chunks": 12
+    }
   ]
 }

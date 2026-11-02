@@ -18,6 +18,14 @@ public interface RetroStructureHandler {
         return true;
     }
 
+    /**
+     * Returns true when the handler's work must never repeat for a chunk, such as non-idempotent
+     * decorations; chunks generated while unlocked are also treated as already done.
+     */
+    default boolean isOneShotPerChunk() {
+        return false;
+    }
+
     /** Finds a structure candidate starting from a loaded chunk, or null when none applies. */
     Candidate findCandidate(ServerLevel level, ChunkPos startChunk);
 
