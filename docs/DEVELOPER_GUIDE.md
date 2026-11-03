@@ -7,10 +7,10 @@ This document explains how the current Ages mod is put together, why it uses its
 - Minecraft: 1.21.1
 - Loader: NeoForge 21.1.172
 - Java: 21
-- Mod ID: `agesofelysium`
-- Main package: `dev.agesofelysium.ages`
+- Mod ID: `sunnysages`
+- Main package: `dev.sunnysages.ages`
 - Build: `./gradlew build` on Unix-like systems or `gradlew.bat build` on Windows
-- Output jar: `build/libs/agesofelysium-<version>.jar`
+- Output jar: `build/libs/sunnysages-<version>.jar`
 
 The custom mod is server-authoritative for age state and progression enforcement. The client receives a small derived snapshot for predicted interactions and JEI presentation. The full datapack catalog is loaded and interpreted by the server.
 
@@ -26,8 +26,8 @@ The custom mod is server-authoritative for age state and progression enforcement
 | Recipe enforcement | `AgeRecipeBookSync`, `AgeCraftingRules`, `mixin/*` | Filter recipe lookup, the vanilla crafting result, recipe-book knowledge, and Create sequenced assembly. |
 | Client synchronization and JEI | `AgeRecipeNetworking`, `AgeRecipeSyncPayload`, `ClientAgeRecipeState`, `AgePlayerSyncEvents`, `AgesJeiPlugin` | Send derived lock state to clients and update JEI when the age changes. |
 | Retro-generation | `RetroGenerationScheduler`, `RetroGenerationData`, `RetroGenerationRegistry`, `StructureSetRetroGenerationHandler`, `BiomeFeatureRetroGenerationHandler`, `RetroStructureHandler`, `ClaimProtection` | Discover configured structures in registered structure sets, queue old chunks, retro-place standard structures safely, and provide a custom-handler extension API. |
-| Runtime data | `src/main/resources/data/agesofelysium/ages/*.json`, `data/agesofelysium/loot_modifiers/age_item_unlock.json`, `data/neoforge/loot_modifiers/global_loot_modifiers.json` | Built-in age order, age item filtering modifier, and its global registration. Datapacks can override or extend these resources. |
-| Mixins | `src/main/resources/agesofelysium.mixins.json` | Register targeted hooks for recipe enforcement and configured structure worldgen gating. |
+| Runtime data | `src/main/resources/data/sunnysages/ages/*.json`, `data/sunnysages/loot_modifiers/age_item_unlock.json`, `data/neoforge/loot_modifiers/global_loot_modifiers.json` | Built-in age order, age item filtering modifier, and its global registration. Datapacks can override or extend these resources. |
+| Mixins | `src/main/resources/sunnysages.mixins.json` | Register targeted hooks for recipe enforcement and configured structure worldgen gating. |
 | Planning only | `pack/ages.json` | Human-readable mod assignment notes; not loaded at runtime. |
 
 ## Runtime Catalog
@@ -88,7 +88,7 @@ Remove `create:mixing/brass_ingot` from Steam's `unlock_recipe_ids` if it was th
 
 The catalog parser builds all maps locally, validates them, and only then publishes an immutable `Snapshot` through a `volatile` field. Readers therefore see either the last valid snapshot or the newly validated snapshot, not partially populated maps. Invalid JSON, malformed or duplicate IDs, blank names, negative or duplicate orders, an empty catalog, duplicate namespace unlock assignments, malformed recipe/item/structure/placed-feature/dimension IDs, or duplicate assignments cause the new catalog to be rejected. Retro-feature entries must have a bounded radius and match a placed feature unlocked in the same age. The reload listener logs the error and retains its previous valid snapshot.
 
-Run `/reload` to reload datapacks. On a successful reload, the server refreshes open vanilla crafting menus, reconciles connected players' vanilla recipe books, and sends new lock state to clients. Datapack resource priority follows Minecraft's normal resource-pack rules; to override a built-in definition, use the same resource ID, such as `data/agesofelysium/ages/steam.json`, in a higher-priority pack.
+Run `/reload` to reload datapacks. On a successful reload, the server refreshes open vanilla crafting menus, reconciles connected players' vanilla recipe books, and sends new lock state to clients. Datapack resource priority follows Minecraft's normal resource-pack rules; to override a built-in definition, use the same resource ID, such as `data/sunnysages/ages/steam.json`, in a higher-priority pack.
 
 ## Age State and Commands
 
@@ -142,7 +142,7 @@ Vanilla crafting has a separate result path. `CraftingMenuMixin` intercepts `slo
 
 Create's sequenced-assembly helper directly scans recipes rather than relying exclusively on `RecipeManager.getRecipeFor`. `SequencedAssemblyRecipeMixin` is therefore a `@Pseudo` optional mixin targeting Create by class-name string. `require = 0` means the mod can load without Create or without that method being present. This is a narrow compatibility hook, not a general guarantee for every Create or other-mod machine path.
 
-The `agesofelysium.mixins.json` file registers these hooks. Mixins are used only where the event API has no appropriate cancellable pre-operation event; most behavior uses normal NeoForge events or public methods instead.
+The `sunnysages.mixins.json` file registers these hooks. Mixins are used only where the event API has no appropriate cancellable pre-operation event; most behavior uses normal NeoForge events or public methods instead.
 
 ### JEI Presentation
 
@@ -167,7 +167,7 @@ JEI's `IIngredientVisibility` supports hiding/unhiding item and fluid ingredient
 
 `retro_generate_biome_features` uses `BiomeFeatureRetroGenerationHandler` for features that must run as an ordered group, such as Terralith's Skylands islands (islands, undersides, surfaces, then vegetation). It merges the tagged biomes' decoration lists per step, keeps only features unlocked in the rule's age, and replays them once per chunk when the chunk's surroundings contain a tagged biome. Handlers marked `isOneShotPerChunk` are recorded permanently in `RetroGenerationData`, and chunks newly generated while unlocked are recorded as done, so these non-idempotent features are never doubled.
 
-The handler ID is `agesofelysium:biome_features/<age>/<tag namespace>/<tag path>`, so every age has its own one-shot record for a tag. A chunk finished by Bronze therefore still gets the features a later age's rule for the same tag unlocks, and a chunk generated in Bronze is marked only for handlers already unlocked then. Features are matched to a rule by their exact unlock age, so rules in different ages never replay the same feature. To add features to an existing biome group in a later age, list them in that age's `unlock_placed_feature_ids` and add a `retro_generate_biome_features` rule for the same tag. Changing an existing rule's age changes its handler ID, so already-queued tasks under the old ID are not resumed.
+The handler ID is `sunnysages:biome_features/<age>/<tag namespace>/<tag path>`, so every age has its own one-shot record for a tag. A chunk finished by Bronze therefore still gets the features a later age's rule for the same tag unlocks, and a chunk generated in Bronze is marked only for handlers already unlocked then. Features are matched to a rule by their exact unlock age, so rules in different ages never replay the same feature. To add features to an existing biome group in a later age, list them in that age's `unlock_placed_feature_ids` and add a `retro_generate_biome_features` rule for the same tag. Changing an existing rule's age changes its handler ID, so already-queued tasks under the old ID are not resumed.
 
 `placement` selects the source mod's anchor. `chunk_origin` is vanilla decoration: each chunk replays the merged per-step feature lists from its minimum corner. `center_scan` reproduces Alex's Caves, which decorates after all structures at the end of `applyBiomeDecoration`: it scans the chunk-centre column from Y -64 to 64 in steps of 16 for the first biome in `biome_tag`, requires that biome to equal `biome`, then places that biome's gated features exactly as listed (repeats across steps included) at the chunk centre with the seed `worldSeed ^ featureId.hashCode() ^ chunkPos`. Use a radius of 1 for it, matching the three-by-three area a worldgen region can write.
 
@@ -187,7 +187,7 @@ Before generic placement, every chunk in the generated bounding-box footprint mu
 
 ## Age-Dependent Loot and Lootr
 
-The loot condition `agesofelysium:age` passes depending on the world's current age. It works in any loot table, predicate, or NeoForge global loot modifier. All fields that are present must match, and at least one is required:
+The loot condition `sunnysages:age` passes depending on the world's current age. It works in any loot table, predicate, or NeoForge global loot modifier. All fields that are present must match, and at least one is required:
 
 | Field | Meaning |
 | --- | --- |
@@ -198,16 +198,16 @@ The loot condition `agesofelysium:age` passes depending on the world's current a
 Example pool entry condition, active from Steam onward:
 
 ```json
-{ "condition": "agesofelysium:age", "min_age": "steam" }
+{ "condition": "sunnysages:age", "min_age": "steam" }
 ```
 
 Unknown age IDs never match and are logged once. The condition reads the live age when loot is rolled, so no table update is needed on age change.
 
 ### Removing Age-Locked Items From Loot
 
-The `agesofelysium:age_item_unlock` global loot modifier filters generated item stacks against `AgeCatalog.isItemUnlocked`. It runs across loot-table results without overriding each table. Items in a locked mod namespace are removed automatically until that namespace unlocks, unless an explicit `unlock_item_ids` rule assigns the item an earlier unlock age. Items from otherwise-unlocked namespaces can also be delayed by assigning them in `unlock_item_ids` at the age when they should first be available.
+The `sunnysages:age_item_unlock` global loot modifier filters generated item stacks against `AgeCatalog.isItemUnlocked`. It runs across loot-table results without overriding each table. Items in a locked mod namespace are removed automatically until that namespace unlocks, unless an explicit `unlock_item_ids` rule assigns the item an earlier unlock age. Items from otherwise-unlocked namespaces can also be delayed by assigning them in `unlock_item_ids` at the age when they should first be available.
 
-For example, to keep vanilla diamonds out of loot before Medieval, add this field to `data/agesofelysium/ages/medieval.json`:
+For example, to keep vanilla diamonds out of loot before Medieval, add this field to `data/sunnysages/ages/medieval.json`:
 
 ```json
 "unlock_item_ids": ["minecraft:diamond"]
@@ -221,7 +221,7 @@ The modifier runs after a loot table generates its drops. It therefore also affe
 
 `LootrIntegration` runs at every real age transition. It closes open Lootr menus and clears the stored inventories of every player with a `playerdata` file plus all online players, so containers regenerate with the new age's loot. Lootr is an optional dependency; without it nothing happens. Resetting manually with `/lootr clear` or `/lootr cclear` is independent of ages and uses the current age's conditions.
 
-The mod registers this modifier in `data/neoforge/loot_modifiers/global_loot_modifiers.json` with `replace: false`, so other modifier entries are preserved. Modpack datapacks can append additional entries normally; if replacing the list, retain `agesofelysium:age_item_unlock` or age-locked items will no longer be filtered.
+The mod registers this modifier in `data/neoforge/loot_modifiers/global_loot_modifiers.json` with `replace: false`, so other modifier entries are preserved. Modpack datapacks can append additional entries normally; if replacing the list, retain `sunnysages:age_item_unlock` or age-locked items will no longer be filtered.
 
 ## Why These APIs
 

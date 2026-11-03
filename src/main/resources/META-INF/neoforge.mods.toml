@@ -44,4 +44,4 @@ ordering="AFTER"
 side="CLIENT"
 
 [[mixins]]
-config="agesofelysium.mixins.json"
+config="sunnysages.mixins.json"

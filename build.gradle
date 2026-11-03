@@ -54,7 +54,7 @@ neoForge {
     }
 
     mods {
-        agesofelysium {
+        sunnysages {
             sourceSet sourceSets.main
         }
     }

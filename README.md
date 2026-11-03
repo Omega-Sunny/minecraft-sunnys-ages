@@ -2,7 +2,7 @@
 
 Developer architecture, API rationale, data flow, extension points, and test guidance are documented in [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md).
 
-A NeoForge 1.21.1 progression modpack where the server advances the whole world through named ages. Mods that provide later-age resources stay installed and their world generation stays enabled from the start; age rules control whether players can see, obtain, craft, or use those resources.
+Ages of Elysium is a NeoForge 1.21.1 progression modpack built around Sunny's Ages. Sunny's Ages advances the whole world through named ages on the server. Mods that provide later-age resources stay installed and their world generation stays enabled from the start; age rules control whether players can see, obtain, craft, or use those resources.
 
 ## Agreed behavior
 
@@ -49,7 +49,7 @@ Waystones is intended to be installed from the beginning but unusable before Med
 
 ## Configuring Ages
 
-Age definitions are server datapack resources. The mod reads every JSON resource under `data/<namespace>/ages/`; its built-in definitions are in [src/main/resources/data/agesofelysium/ages](src/main/resources/data/agesofelysium/ages). Put configuration in a normal datapack under the world's `datapacks` directory, or at the root of a datapack ZIP. Run `/reload` after changing the datapack so the server rebuilds the catalog.
+Age definitions are server datapack resources. The mod reads every JSON resource under `data/<namespace>/ages/`; its built-in definitions are in [src/main/resources/data/sunnysages/ages](src/main/resources/data/sunnysages/ages). Put configuration in a normal datapack under the world's `datapacks` directory, or at the root of a datapack ZIP. Run `/reload` after changing the datapack so the server rebuilds the catalog.
 
 Each definition currently supports these fields:
 
@@ -95,7 +95,7 @@ For example, Bronze opts Create's striated ores into retro-generation in their r
 To override a built-in age, create a higher-priority datapack resource at the same path. For example, this overrides Medieval Age while keeping Waystones locked until then:
 
 ```text
-data/agesofelysium/ages/medieval.json
+data/sunnysages/ages/medieval.json
 ```
 
 ```json
