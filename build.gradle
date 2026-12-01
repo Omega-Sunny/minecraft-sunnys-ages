@@ -41,7 +41,7 @@ dependencies {
 }
 
 neoForge {
-    version = '21.1.172'
+    version = '21.1.268'
 
     runs {
         client {

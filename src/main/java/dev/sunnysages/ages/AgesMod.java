@@ -13,6 +13,7 @@ public final class AgesMod {
 
     /** NeoForge entry point; feature setup is currently registered through event subscribers. */
     public AgesMod(IEventBus modEventBus) {
+        modEventBus.addListener(AgeRecipeNetworking::registerPayloads);
         AgeLootCondition.CONDITION_TYPES.register(modEventBus);
         AgeItemUnlockLootModifier.GLOBAL_LOOT_MODIFIERS.register(modEventBus);
         if (ModList.get().isLoaded("openpartiesandclaims")) {

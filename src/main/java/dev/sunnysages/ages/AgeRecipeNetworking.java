@@ -2,18 +2,14 @@ package dev.sunnysages.ages;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-@EventBusSubscriber(modid = AgesMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
 public final class AgeRecipeNetworking {
     /** Prevents instances; payload setup and server broadcasts are static utilities. */
     private AgeRecipeNetworking() {
     }
 
-    @SubscribeEvent
     /** Registers the server-to-client age recipe payload handler. */
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(

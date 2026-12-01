@@ -5,7 +5,7 @@ Sunny's Ages adds server-authoritative age progression to Minecraft. Define orde
 ## Requirements
 
 - Minecraft 1.21.1
-- NeoForge 21.1.172 or a compatible NeoForge 21.1 release
+- NeoForge 21.1.268 or a compatible NeoForge 21.1 release
 - Java 21
 - Mod ID and built-in data namespace: `sunnysages`
 

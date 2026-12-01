@@ -5,7 +5,7 @@ This document explains how the current Ages mod is put together, why it uses its
 ## Project at a Glance
 
 - Minecraft: 1.21.1
-- Loader: NeoForge 21.1.172
+- Loader: NeoForge 21.1.268
 - Java: 21
 - Mod ID: `sunnysages`
 - Main package: `dev.sunnysages.ages`
